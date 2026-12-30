@@ -1345,6 +1345,47 @@ END:VEVENT
                 ["DTEND:20260202T110000", "DTSTART:20260202T100000",
                  "RECURRENCE-ID:20260202T100000"]]
 
+    @pytest.mark.parametrize("dates,start,end,start_after,end_after", [
+        ("RECURRENCE-ID:20060103T100000Z\nDTSTART:20060103T140000Z\nDTEND:20060103T160000Z",
+         "20060103T150000Z", "20060103T180000Z", "20060103T160000Z", "20060103T180000Z"),
+        ("RECURRENCE-ID;TZID=Europe/Paris:20060103T100000\n"
+         "DTSTART;TZID=Europe/Paris:20060103T140000\nDURATION:PT2H",
+         "20060103T140000Z", "20060103T180000Z", "20060103T150000Z", "20060103T180000Z"),
+        ("RECURRENCE-ID;VALUE=DATE:20060104\nDTSTART;VALUE=DATE:20060103",
+         "20060103T120000Z", "20060103T180000Z", "20060104T000000Z", "20060104T180000Z")])
+    def test_report_with_expand_property_overridden_without_series(
+            self, dates: str, start: str, end: str,
+            start_after: str, end_after: str) -> None:
+        """An overwritten recurrence without its series, as in an invitation to
+        a single occurrence, is an event and does not hide the other ones."""
+        series = "/calendar.ics/event_daily_rrule.ics"
+        invitation = "/calendar.ics/invitation.ics"
+        request = self._req_with_expand("event_daily_rrule", start, end)
+        request_after = self._req_with_expand("event_daily_rrule", start_after, end_after)
+        self.put(invitation, f"""\
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Radicale//Test//EN
+BEGIN:VEVENT
+UID:invitation
+DTSTAMP:20060101T000000Z
+{dates}
+SUMMARY:Invitation
+END:VEVENT
+END:VCALENDAR
+""")
+        _, responses = self.report("/calendar.ics/", request)
+        assert set(responses) == {series, invitation}
+        response = responses[invitation]
+        assert isinstance(response, dict)
+        status, element = response["C:calendar-data"]
+        assert status == 200 and element.text
+        assert element.text.count("BEGIN:VEVENT") == 1
+        assert set(dates.split("\n")) <= set(element.text.splitlines())
+        # Its own end counts, not the one of the occurrence it replaces
+        _, responses = self.report("/calendar.ics/", request_after)
+        assert set(responses) == {series}
+
     def test_report_with_expand_property_strips_recurrence_properties(self) -> None:
         """Expanded instances must not retain recurrence properties.
 

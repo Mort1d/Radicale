@@ -976,6 +976,11 @@ def _split_overridden_vevents(
         else:
             vevent_recurrence = vevent
 
+    if vevent_recurrence is None and len(vevents_overridden) == 1:
+        # A lone override is the event, as in the time-range filter: an
+        # invitation to one occurrence comes without the series
+        vevent_recurrence = vevents_overridden.pop()
+
     if vevent_recurrence:
         # RFC 5545 3.8.4.4: RECURRENCE-ID MUST have the same value type as DTSTART
         # in the recurring component.
