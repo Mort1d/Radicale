@@ -1,0 +1,41 @@
+name: lab
+on:
+  push:
+    branches: ['lab/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+      - run: pip install tox
+      - run: tox -c pyproject.toml -e flake8,isort,mypy
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {code: fix, os: ubuntu-26.04, python: '3.15', env: py}
+          - {code: main, os: ubuntu-26.04, python: '3.15', env: py}
+          - {code: fix, os: ubuntu-24.04, python: '3.9', env: py}
+          - {code: fix, os: windows-latest, python: '3.13', env: py}
+          - {code: fix, os: ubuntu-26.04, python: '3.15', env: caldav_compat_test}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - if: matrix.code == 'main'
+        run: git checkout 954c0a4bb27394d63f3841390c78e974d1dec223 -- radicale/app
+      - run: pip install tox
+      - run: tox -c pyproject.toml -e ${{ matrix.env }}
