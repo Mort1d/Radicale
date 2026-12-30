@@ -1467,13 +1467,17 @@ permissions: R
             "RECURRENCE-ID:20130401T100000Z\r\nDTSTART:20130401T100000Z\r\n"
             "DTEND:20130401T110000Z\r\nSUMMARY:Only\r\nEND:VEVENT\r\n"
             "END:VCALENDAR\r\n")
-        status, _, body = self.request("PUT", "/nomaster.ics/", nomaster, check=None)
-        if status == 201:
-            status, _, body = self.request(
-                "REPORT", "/nomaster.ics/",
-                expand.format(start="20130401T000000Z", end="20130403T000000Z"),
-                check=None)
-            assert status == 400 and body == BAD_REQUEST
+        self.put("/nomaster.ics/", nomaster)
+        expand_time_range = expand.replace(
+            "<C:comp-filter name='VEVENT'/>",
+            "<C:comp-filter name='VEVENT'>"
+            "<C:time-range start='{start}' end='{end}'/></C:comp-filter>")
+        status, _, body = self.request(
+            "REPORT", "/nomaster.ics/",
+            expand_time_range.format(start="20130401T000000Z", end="20130403T000000Z"),
+            check=None)
+        assert status == 207
+        assert body.count("BEGIN:VEVENT") == 1 and "UID:nomaster" in body
 
         self.put("/calendar.ics/span.ics", _event(
             uid="span", summary="Span",
